@@ -1,0 +1,64 @@
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: p2-nginx
+    ports:
+      - "8090:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - p2-net
+
+  app:
+    build: ./app
+    container_name: p2-app
+    volumes:
+      - ./app:/app
+    environment:
+      MONGO_URL: mongodb://root:root_pass@mongo:27017/?authSource=admin
+      MONGO_DB: todo_db
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - p2-net
+
+  mongo:
+    image: mongo:8.0
+    container_name: p2-mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: root_pass
+      MONGO_INITDB_DATABASE: todo_db
+    volumes:
+      - p2-mongo-data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - p2-net
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: p2-mongo-express
+    ports:
+      - "8091:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://root:root_pass@mongo:27017/?authSource=admin
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - p2-net
+
+networks:
+  p2-net:
+
+volumes:
+  p2-mongo-data:
